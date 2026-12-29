@@ -1,0 +1,50 @@
+name: Build golden OC kernel
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - r-golden
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Install deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex libssl-dev make git zip libncurses5 lib32z1 lib32stdc++6 zlib1g-dev
+      - name: Toolchain GCC 4.9
+        run: |
+          git clone --depth=1 https://android.googlesource.com/platform/prebuilts/gcc/linux-x86/arm/arm-linux-androideabi-4.9 toolchain
+      - name: Build zImage
+        run: |
+          export ARCH=arm
+          export SUBARCH=arm
+          export CROSS_COMPILE="$PWD/toolchain/bin/arm-linux-androideabi-"
+          export KBUILD_BUILD_USER=johannaschmelf
+          export KBUILD_BUILD_HOST=gha
+          make ARCH=arm golden_defconfig
+          set -o pipefail
+          make ARCH=arm CROSS_COMPILE="$CROSS_COMPILE" HOSTCFLAGS="-fcommon -w" -j"$(nproc)" zImage 2>&1 | tee build.log
+      - name: Package AnyKernel3
+        run: |
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3 ak3
+          cp arch/arm/boot/zImage ak3/zImage
+          cd ak3
+          sed -i 's|^kernel.string=.*|kernel.string=golden OC 1150MHz U8420 by johannaschmelf|' anykernel.sh
+          sed -i 's|^device.name1=.*|device.name1=golden|' anykernel.sh
+          sed -i 's|^do.devicecheck=.*|do.devicecheck=0;|' anykernel.sh
+          sed -i 's|^block=.*|block=/dev/block/mmcblk0p20;|' anykernel.sh
+          sed -i 's|^is_slot_device=.*|is_slot_device=0;|' anykernel.sh
+          zip -r9 ../golden-oc-1150-kernel.zip . -x '.git*'
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-oc-1150-kernel
+          path: |
+            golden-oc-1150-kernel.zip
+            build.log
