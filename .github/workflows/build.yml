@@ -15,21 +15,20 @@ jobs:
       - name: Install deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison flex libssl-dev make git zip wget xz-utils
-      - name: Toolchain GCC 4.9 (Linaro)
+          sudo apt-get install -y bc bison flex libssl-dev make git zip wget xz-utils libc6-i386 lib32z1 lib32stdc++6 lib32ncurses6
+      - name: Toolchain GCC 4.9 (AOSP via LineageOS mirror)
         run: |
-          wget -q https://releases.linaro.org/components/toolchain/binaries/4.9-2017.01/arm-linux-gnueabihf/gcc-linaro-4.9.4-2017.01-x86_64_arm-linux-gnueabihf.tar.xz -O tc.tar.xz
-          mkdir -p toolchain
-          tar -xf tc.tar.xz -C toolchain --strip-components=1
+          git clone --depth=1 -b lineage-18.1 https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_arm_arm-linux-androideabi-4.9 toolchain
           echo "---- toolchain/bin ----"
-          ls -la toolchain/bin | grep gcc || true
-          toolchain/bin/arm-linux-gnueabihf-gcc --version
+          ls -la toolchain/bin | grep -- '-gcc$' || true
+          file toolchain/bin/real-arm-linux-androideabi-gcc || true
+          toolchain/bin/arm-linux-androideabi-gcc --version || true
       - name: Build zImage
         run: |
           set -e
           export ARCH=arm
           export SUBARCH=arm
-          export CROSS_COMPILE="$PWD/toolchain/bin/arm-linux-gnueabihf-"
+          export CROSS_COMPILE="$PWD/toolchain/bin/arm-linux-androideabi-"
           "${CROSS_COMPILE}gcc" --version
           export KBUILD_BUILD_USER=johannaschmelf
           export KBUILD_BUILD_HOST=gha
