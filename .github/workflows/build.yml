@@ -15,15 +15,24 @@ jobs:
       - name: Install deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison flex libssl-dev make git zip libncurses5 lib32z1 lib32stdc++6 zlib1g-dev
+          sudo apt-get install -y bc bison flex libssl-dev make git zip libncurses5 libc6-i386 lib32z1 lib32stdc++6 lib32ncurses6 zlib1g-dev
       - name: Toolchain GCC 4.9
         run: |
           git clone --depth=1 https://android.googlesource.com/platform/prebuilts/gcc/linux-x86/arm/arm-linux-androideabi-4.9 toolchain
+          echo "---- toolchain/bin ----"
+          ls -la toolchain/bin | head -40 || true
       - name: Build zImage
         run: |
+          set -e
           export ARCH=arm
           export SUBARCH=arm
-          export CROSS_COMPILE="$PWD/toolchain/bin/arm-linux-androideabi-"
+          GCC=$(find "$PWD/toolchain" -name '*-gcc' -type f | head -1)
+          echo "Gefundener GCC: $GCC"
+          file "$GCC" || true
+          echo "---- ldd ----"; ldd "$GCC" || true
+          export CROSS_COMPILE="${GCC%gcc}"
+          echo "CROSS_COMPILE=$CROSS_COMPILE"
+          "${CROSS_COMPILE}gcc" --version || true
           export KBUILD_BUILD_USER=johannaschmelf
           export KBUILD_BUILD_HOST=gha
           make ARCH=arm golden_defconfig
