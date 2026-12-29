@@ -15,24 +15,22 @@ jobs:
       - name: Install deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison flex libssl-dev make git zip libncurses5 libc6-i386 lib32z1 lib32stdc++6 lib32ncurses6 zlib1g-dev
-      - name: Toolchain GCC 4.9
+          sudo apt-get install -y bc bison flex libssl-dev make git zip wget xz-utils
+      - name: Toolchain GCC 4.9 (Linaro)
         run: |
-          git clone --depth=1 https://android.googlesource.com/platform/prebuilts/gcc/linux-x86/arm/arm-linux-androideabi-4.9 toolchain
+          wget -q https://releases.linaro.org/components/toolchain/binaries/4.9-2017.01/arm-linux-gnueabihf/gcc-linaro-4.9.4-2017.01-x86_64_arm-linux-gnueabihf.tar.xz -O tc.tar.xz
+          mkdir -p toolchain
+          tar -xf tc.tar.xz -C toolchain --strip-components=1
           echo "---- toolchain/bin ----"
-          ls -la toolchain/bin | head -40 || true
+          ls -la toolchain/bin | grep gcc || true
+          toolchain/bin/arm-linux-gnueabihf-gcc --version
       - name: Build zImage
         run: |
           set -e
           export ARCH=arm
           export SUBARCH=arm
-          GCC=$(find "$PWD/toolchain" -name '*-gcc' -type f | head -1)
-          echo "Gefundener GCC: $GCC"
-          file "$GCC" || true
-          echo "---- ldd ----"; ldd "$GCC" || true
-          export CROSS_COMPILE="${GCC%gcc}"
-          echo "CROSS_COMPILE=$CROSS_COMPILE"
-          "${CROSS_COMPILE}gcc" --version || true
+          export CROSS_COMPILE="$PWD/toolchain/bin/arm-linux-gnueabihf-"
+          "${CROSS_COMPILE}gcc" --version
           export KBUILD_BUILD_USER=johannaschmelf
           export KBUILD_BUILD_HOST=gha
           make ARCH=arm golden_defconfig
