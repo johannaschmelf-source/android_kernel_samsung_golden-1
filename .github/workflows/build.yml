@@ -1,0 +1,45 @@
+name: Build golden kernel (binder protocol 8)
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - q-golden-binder8
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Install deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex libssl-dev make git zip xz-utils libc6-i386 lib32z1 lib32stdc++6 lib32ncurses6
+      - name: Toolchain GCC 4.9 (AOSP via LineageOS mirror)
+        run: git clone --depth=1 -b lineage-18.1 https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_arm_arm-linux-androideabi-4.9 ../toolchain
+      - name: Build
+        run: |
+          set -eo pipefail
+          export ARCH=arm SUBARCH=arm KBUILD_BUILD_USER=golden KBUILD_BUILD_HOST=ci
+          export CROSS_COMPILE="$(realpath ../toolchain)/bin/arm-linux-androideabi-"
+          make golden_defconfig
+          grep BINDER .config
+          grep -q '^CONFIG_ANDROID_BINDER_IPC=y' .config
+          ! grep -q '^CONFIG_ANDROID_BINDER_IPC_32BIT=y' .config
+          make HOSTCFLAGS="-fcommon -w" -j"$(nproc)" zImage modules 2>&1 | tee build.log
+      - name: Collect
+        if: always()
+        run: |
+          mkdir -p out/modules
+          cp arch/arm/boot/zImage System.map Module.symvers build.log out/ || true
+          cp .config out/kernel.config || true
+          find . -name '*.ko' -not -path './out/*' -exec cp {} out/modules/ \; || true
+          ls -laR out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: golden-binder8-kernel
+          path: out
